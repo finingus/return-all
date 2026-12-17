@@ -12,7 +12,7 @@ npm install return-all
 
 ### `returnAll`
 
-Calls each function synchronously and deeply merges their return values. The result is typed as the intersection of all return types.
+Calls each function in order and shallowly copies its own enumerable properties into a new object. Later values replace earlier ones, including entire nested objects.
 
 ```ts
 import { returnAll } from "return-all";
@@ -22,14 +22,14 @@ const result = returnAll(
 	() => ({ age: 30 })
 );
 
-// result: { name: string } & { age: number }
+// result: { name: string, age: number }
 console.log(result.name); // 'Alice'
 console.log(result.age); // 30
 ```
 
 ### `returnAllAsync`
 
-Same as `returnAll` but supports async functions. All functions are invoked concurrently via `Promise.all`.
+Starts every callback even if one throws synchronously. Results are merged in argument order, regardless of completion order. If a callback fails, the promise rejects. Other callbacks are not cancelled.
 
 ```ts
 import { returnAllAsync } from "return-all";
@@ -39,12 +39,12 @@ const result = await returnAllAsync(
 	async () => ({ settings: await fetchSettings() })
 );
 
-// result: { user: User } & { settings: Settings }
+// result: { user: User, settings: Settings }
 ```
 
 ### `returnAllWithLabels`
 
-Like `returnAll` but each function is assigned a named label. Results are scoped to their label rather than merged into a flat intersection.
+Like `returnAll` but each function is assigned a named label. Results are scoped to their label without merging their properties.
 
 ```ts
 import { returnAllWithLabels } from "return-all";
@@ -74,6 +74,18 @@ const { user, settings } = await returnAllWithLabelsAsync({
 // settings: Awaited<ReturnType<typeof fetchSettings>>
 ```
 
+## Result rules
+
+- For flat merges, return plain objects from the current realm or objects with a null prototype. Arrays, class instances and other non-plain results throw a TypeError. TypeScript catches common cases, but cannot distinguish every class from a plain object.
+- A later `{ user: { age: 30 } }` replaces an earlier `{ user: { name: "Ana" } }`. Nested objects are shared by reference.
+- For a variable-length array of callbacks, inferred keys are optional because the array can be empty. Use a tuple (`as const`) to retain exact order.
+- Labeled calls use own enumerable string and symbol keys and preserve each returned object, including arrays and class instances. All callbacks must return objects, directly or via promises for the async variants.
+- Use the async variants for promise-returning callbacks. Synchronous calls stop at the first thrown callback error.
+
+## Development
+
+Use Bun 1.3.13 and Node.js 24. Run `bun install --frozen-lockfile`, `bun run check` and `bun run build`.
+
 ## API
 
 ### `returnAll(...fns)`
@@ -82,7 +94,7 @@ const { user, settings } = await returnAllWithLabelsAsync({
 | --------- | ------------------ | -------------------------------------------- |
 | `...fns`  | `(() => object)[]` | Functions whose return values will be merged |
 
-Returns the merged object typed as the intersection of all return types.
+Returns the merged object with later keys taking precedence.
 
 ### `returnAllAsync(...fns)`
 
@@ -90,21 +102,21 @@ Returns the merged object typed as the intersection of all return types.
 | --------- | ------------------------------------- | ---------------------------------------------------------- |
 | `...fns`  | `(() => object \| Promise<object>)[]` | Sync or async functions whose return values will be merged |
 
-Returns a `Promise` that resolves to the merged object typed as the intersection of all awaited return types.
+Returns a `Promise` that resolves to the merged object with later keys taking precedence.
 
 ### `returnAllWithLabels(fns)`
 
-| Parameter | Type                           | Description                        |
-| --------- | ------------------------------ | ---------------------------------- |
-| `fns`     | `Record<string, () => object>` | Object mapping labels to functions |
+| Parameter | Type                                | Description                        |
+| --------- | ----------------------------------- | ---------------------------------- |
+| `fns`     | `Record<PropertyKey, () => object>` | Object mapping labels to functions |
 
 Returns an object where each key holds the return value of its corresponding function, typed independently per label.
 
 ### `returnAllWithLabelsAsync(fns)`
 
-| Parameter | Type                                              | Description                                      |
-| --------- | ------------------------------------------------- | ------------------------------------------------ |
-| `fns`     | `Record<string, () => object \| Promise<object>>` | Object mapping labels to sync or async functions |
+| Parameter | Type                                                   | Description                                      |
+| --------- | ------------------------------------------------------ | ------------------------------------------------ |
+| `fns`     | `Record<PropertyKey, () => object \| Promise<object>>` | Object mapping labels to sync or async functions |
 
 Returns a `Promise` that resolves to an object where each key holds the awaited return value of its corresponding function, typed independently per label.
 

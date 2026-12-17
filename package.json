@@ -40,11 +40,12 @@
 		"test:watch": "vitest",
 		"test:cov": "vitest run --coverage",
 		"typecheck": "tsc --noEmit",
-		"pub": "pnpm publish --no-git-checks",
-		"prepub": "pnpm run typecheck && pnpm run build",
-		"release:patch": "pnpm version patch --no-git-tag-version && pnpm run pub",
-		"release:minor": "pnpm version minor --no-git-tag-version && pnpm run pub",
-		"release:major": "pnpm version major --no-git-tag-version && pnpm run pub"
+		"pub": "bun publish",
+		"prepub": "bun run check && bun run build",
+		"release:patch": "bun pm version patch --no-git-tag-version && bun run pub",
+		"release:minor": "bun pm version minor --no-git-tag-version && bun run pub",
+		"release:major": "bun pm version major --no-git-tag-version && bun run pub",
+		"check": "bun run format:check && bun run typecheck && bun run lint && bun run test"
 	},
 	"devDependencies": {
 		"@eslint/js": "^10.0.1",
@@ -56,5 +57,9 @@
 		"typescript": "^5.0.0",
 		"typescript-eslint": "^8.58.0",
 		"vitest": "^4.1.2"
-	}
+	},
+	"packageManager": "bun@1.3.13",
+	"repository": "github:finingus/return-all",
+	"homepage": "https://github.com/finingus/return-all#readme",
+	"bugs": "https://github.com/finingus/return-all/issues"
 }
