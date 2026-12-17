@@ -1,18 +1,18 @@
-export type LabeledSyncFunctions = Record<string, () => object>;
+import { enumerableKeys, type Checked } from "./internal";
+
+export type LabeledSyncFunctions = Record<PropertyKey, () => object>;
 export type LabeledReturnTypes<T extends LabeledSyncFunctions> = {
 	[K in keyof T]: ReturnType<T[K]>;
 };
 
-type EnsureNotAsyncFn<T> = T extends () => infer R
-	? R extends PromiseLike<unknown>
-		? "Error: async functions are not allowed in returnAllWithLabels, use returnAllWithLabelsAsync instead"
-		: T
-	: T;
-
 export function returnAllWithLabels<
-	T extends LabeledSyncFunctions & { [K in keyof T]: EnsureNotAsyncFn<T[K]> }
+	T extends LabeledSyncFunctions & {
+		[K in keyof T]: Checked<T[K], "sync", "labels">;
+	}
 >(args: T): LabeledReturnTypes<T> {
-	return Object.fromEntries(
-		Object.entries(args).map(([key, fn]) => [key, fn()])
-	) as LabeledReturnTypes<T>;
+	const entries = enumerableKeys(args).map((key) => {
+		const fn = args[key]!;
+		return [key, fn()] as const;
+	});
+	return Object.fromEntries(entries) as LabeledReturnTypes<T>;
 }

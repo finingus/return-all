@@ -1,23 +1,13 @@
-export type SyncFunctionArgs = readonly (() => object)[];
-export type AccumulateReturnTypes<T extends SyncFunctionArgs> =
-	T extends readonly [
-		infer First extends () => object,
-		...infer Rest extends SyncFunctionArgs
-	]
-		? ReturnType<First> & AccumulateReturnTypes<Rest>
-		: Record<string, unknown>;
+import { merge, type Accumulate, type Checked } from "./internal";
 
-type EnsureSyncFn<T> = T extends () => infer R
-	? R extends PromiseLike<unknown>
-		? "Error: async functions are not allowed in returnAll, use returnAllAsync instead"
-		: T
-	: T;
+export type SyncFunctionArgs = readonly (() => object)[];
+export type AccumulateReturnTypes<T extends SyncFunctionArgs> = Accumulate<T>;
 
 export function returnAll<
-	T extends SyncFunctionArgs & { [K in keyof T]: EnsureSyncFn<T[K]> }
+	T extends SyncFunctionArgs & {
+		[K in keyof T]: Checked<T[K], "sync", "merge">;
+	}
 >(...args: T): AccumulateReturnTypes<T> {
-	return Object.assign(
-		{},
-		...args.map((fn) => fn())
-	) as AccumulateReturnTypes<T>;
+	const results = args.map((fn) => fn());
+	return merge(results) as AccumulateReturnTypes<T>;
 }

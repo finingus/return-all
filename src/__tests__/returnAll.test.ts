@@ -63,6 +63,6 @@ describe("returnAll types", () => {
 
 	it("should reject async functions at the type level", () => {
 		// @ts-expect-error async functions are not allowed in returnAll
-		void returnAll(async () => ({ a: 1 }));
+		expect(() => returnAll(async () => ({ a: 1 }))).toThrow(TypeError);
 	});
 });
